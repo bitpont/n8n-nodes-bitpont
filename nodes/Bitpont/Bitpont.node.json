@@ -1,0 +1,11 @@
+{
+  "node": "n8n-nodes-bitpont.bitpont",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": ["Finance & Accounting"],
+  "resources": {
+    "primaryDocumentation": [
+      {"url": "https://www.bitpont.com/developers/swap-networks/"}
+    ]
+  }
+}

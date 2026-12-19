@@ -1,2 +1,56 @@
 # n8n-nodes-bitpont
-Request read-only SOL to USDC and TRX to USDT estimates from Bitpont.com in n8n. Includes a manual workflow example and decimal token amounts.
+
+Use **Get Swap Quote** to put a live [Bitpont](https://www.bitpont.com/) estimate into an n8n workflow. For example, check how much USDC a given amount of SOL could return before sending a price alert for human review.
+
+The node requires no API key or wallet. It can request a quote and cannot sign, submit, or execute a transaction.
+
+## Try the API without installing the node
+
+[Download the standalone n8n workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved JSON into n8n. It uses the built-in HTTP Request node and returns the raw SOL to USDC quote. Use the custom node below for TRON support, validation and decimal amounts.
+
+## Try it locally
+
+Use Node.js 24 and npm. From the project root, run
+
+```sh
+npm ci --ignore-scripts
+npm run lint
+npm test
+npm run dev
+```
+
+Open the development instance of n8n and import [the example workflow](examples/swap-quote.json) from a file. Select **Execute workflow** to request a quote for 0.1 SOL. Open **Bitpont** to inspect the result. To test TRON, change **Market** to TRX to USDT and enter **1** as the sell amount.
+
+The example needs this node installed. The development server loads it locally. For production installation options, see [n8n community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management).
+
+## Inputs
+
+| Market | Sell Amount | Output |
+| --- | --- | --- |
+| [Solana](https://www.bitpont.com/swap/sol/usdc/) | Positive decimal string in SOL, up to 9 fractional digits | USDC |
+| [TRON](https://www.bitpont.com/swap/tron/trx/usdt/) | Positive decimal string in TRX, up to 6 fractional digits | USDT |
+
+**Slippage (Basis Points)** accepts whole numbers from 1 to 300. The default of 50 represents 0.5%. Use ordinary decimal notation without commas or exponents.
+
+Each input item generates one HTTPS POST to `https://www.bitpont.com/api/v1/agent/swap/network-quote`. Only the network, two token identifiers, sell amount and slippage are included in the request body. The node does not forward other workflow fields. Avoid rapid polling and respect [Bitpont access limits](https://www.bitpont.com/developers/free-access/).
+
+## Reading results
+
+- `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. The quoted minimum can change when a fresh quote is requested.
+- `network`, `inputToken`, `inputAddress`, `outputToken` and `outputAddress` identify the market. `feeToken`, `feeBps` and `slippageBps` describe the terms.
+- `servedAt` and `reviewUntil` are UTC timestamps. The Solana review window is capped locally at 20 seconds. TRON uses the API expiry. Request a fresh quote after that time.
+- `marketUrl` opens the corresponding market on Bitpont. Review current terms and network costs separately.
+
+An invalid or expired quote fails the item. When continuing on error, check for an `error` field before using the result. A rate limit response stops that request without retrying.
+
+[Swap API documentation](https://www.bitpont.com/developers/swap-networks/) · [Fees](https://www.bitpont.com/fees/) · [Business integrations](https://www.bitpont.com/business/)
+
+## Verification
+
+On 19 December 2026, n8n 2.50.16 imported the supplied workflow and ran the built node against the public Bitpont API. The SOL to USDC example and a second run for 1 TRX to USDT both returned estimated output, minimum output and a link to the matching market. These were manual CLI tests. No transaction was signed or sent. No live quote is stored in this package.
+
+## Source and license
+
+This repository contains the node source and a manual example. The node has not been published to npm or verified by n8n. To check the distribution files locally, run `npm pack --dry-run` after testing.
+
+The icon is the [Bitpont brand mark](https://www.bitpont.com/assets/bitpont-mark.svg). Code is provided under the [MIT license](LICENSE).

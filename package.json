@@ -1,0 +1,45 @@
+{
+  "name": "n8n-nodes-bitpont",
+  "version": "0.1.0",
+  "description": "Request read-only swap estimates from Bitpont for Solana and TRON workflows",
+  "scripts": {
+    "build": "n8n-node build",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "npm run build && node --test test/*.test.cjs"
+  },
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "author": {
+    "name": "Bitpont",
+    "email": "partnerships@bitpont.com"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@n8n/node-cli": "1.6.5",
+    "eslint": "9.39.4",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3"
+  },
+  "homepage": "https://www.bitpont.com/developers/swap-networks/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bitpont/n8n-nodes-bitpont.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [],
+    "nodes": [
+      "dist/nodes/Bitpont/Bitpont.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

@@ -1,0 +1,110 @@
+import type {
+	IExecuteFunctions,
+	INodeExecutionData,
+	INodeType,
+	INodeTypeDescription,
+} from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { makeRequest, readQuote } from './Quote';
+
+export class Bitpont implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'Bitpont',
+		name: 'bitpont',
+		icon: { light: 'file:bitpont.svg', dark: 'file:bitpont.svg' },
+		group: ['input'],
+		version: 1,
+		subtitle: '={{$parameter["network"] === "solana" ? "SOL to USDC" : "TRX to USDT"}}',
+		description: 'Get a read-only swap quote from Bitpont',
+		defaults: { name: 'Bitpont' },
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
+		usableAsTool: true,
+		properties: [
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				options: [{ name: 'Get Swap Quote', value: 'getSwapQuote', action: 'Get a swap quote' }],
+				default: 'getSwapQuote',
+			},
+			{
+				displayName: 'Market',
+				name: 'network',
+				required: true,
+				type: 'options',
+				options: [
+					{ name: 'Solana - SOL to USDC', value: 'solana' },
+					{ name: 'TRON - TRX to USDT', value: 'tron' },
+				],
+				default: 'solana',
+				description: 'The exact network and token pair for the estimate',
+			},
+			{
+				displayName: 'Sell Amount',
+				name: 'amount',
+				type: 'string',
+				default: '1',
+				required: true,
+				description:
+					'Decimal amount in SOL or TRX. Use up to nine decimals for SOL and six for TRX.',
+			},
+			{
+				displayName: 'Slippage (Basis Points)',
+				name: 'slippageBps',
+				required: true,
+				type: 'number',
+				typeOptions: { minValue: 1, maxValue: 300, numberPrecision: 0 },
+				default: 50,
+				description: 'Tolerance used to calculate the minimum output. 50 basis points equals 0.5%.',
+			},
+			{
+				displayName:
+					'Estimates expire. Review current terms and network costs on Bitpont before making a decision. This node cannot sign or submit a transaction.',
+				name: 'quoteNotice',
+				type: 'notice',
+				default: '',
+			},
+		],
+	};
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		const items = this.getInputData();
+		const result: INodeExecutionData[] = [];
+		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+			try {
+				if (this.getNodeParameter('operation', itemIndex) !== 'getSwapQuote') {
+					throw new NodeOperationError(this.getNode(), 'Choose Get Swap Quote.', { itemIndex });
+				}
+				const request = makeRequest(
+					this.getNodeParameter('network', itemIndex) as string,
+					this.getNodeParameter('amount', itemIndex) as string,
+					this.getNodeParameter('slippageBps', itemIndex) as number,
+				);
+				const started = Date.now();
+				const raw: unknown = await this.helpers.httpRequest({
+					method: 'POST',
+					url: 'https://www.bitpont.com/api/v1/agent/swap/network-quote',
+					body: request.body,
+					json: true,
+					timeout: 20000,
+					disableFollowRedirect: true,
+				});
+				result.push({ json: readQuote(raw, request, started), pairedItem: { item: itemIndex } });
+			} catch (error) {
+				const status = error?.response?.status ?? error?.statusCode ?? error?.httpCode;
+				const message =
+					Number(status) === 429
+						? 'Bitpont rate limit reached. Wait for the Retry-After interval before trying again.'
+						: error.message || 'Unable to retrieve a Bitpont quote.';
+				if (this.continueOnFail()) {
+					result.push({ json: { error: message }, pairedItem: { item: itemIndex } });
+					continue;
+				}
+				throw new NodeOperationError(this.getNode(), message, { itemIndex });
+			}
+		}
+		return [result];
+	}
+}
