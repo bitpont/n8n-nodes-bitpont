@@ -73,6 +73,7 @@ export class Bitpont implements INodeType {
 		const items = this.getInputData();
 		const result: INodeExecutionData[] = [];
 		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+			let requesting = false;
 			try {
 				if (this.getNodeParameter('operation', itemIndex) !== 'getSwapQuote') {
 					throw new NodeOperationError(this.getNode(), 'Choose Get Swap Quote.', { itemIndex });
@@ -83,6 +84,7 @@ export class Bitpont implements INodeType {
 					this.getNodeParameter('slippageBps', itemIndex) as number,
 				);
 				const started = Date.now();
+				requesting = true;
 				const raw: unknown = await this.helpers.httpRequest({
 					method: 'POST',
 					url: 'https://www.bitpont.com/api/v1/agent/swap/network-quote',
@@ -91,13 +93,14 @@ export class Bitpont implements INodeType {
 					timeout: 20000,
 					disableFollowRedirect: true,
 				});
+				requesting = false;
 				result.push({ json: readQuote(raw, request, started), pairedItem: { item: itemIndex } });
 			} catch (error) {
 				const status = error?.response?.status ?? error?.statusCode ?? error?.httpCode;
 				const message =
 					Number(status) === 429
 						? 'Bitpont rate limit reached. Wait for the Retry-After interval before trying again.'
-						: error.message || 'Unable to retrieve a Bitpont quote.';
+						: (!requesting && error?.message) || 'Unable to retrieve a Bitpont quote.';
 				if (this.continueOnFail()) {
 					result.push({ json: { error: message }, pairedItem: { item: itemIndex } });
 					continue;

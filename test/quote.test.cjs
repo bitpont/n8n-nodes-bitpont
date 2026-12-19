@@ -19,6 +19,7 @@ function reply({ body }) {
 				minOut: '5970000',
 				fee: {
 					bps: 40, feeBps: 40, mint: body.to, side: 'output', amount: '24096',
+					amountSource: 'provider',
 					collectionAccountState: 'ready',
 					recipient: 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',
 					account: '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
@@ -40,11 +41,13 @@ function reply({ body }) {
 			};
 	return {
 		resource: 'agent.swapNetworkQuote',
+		requestId: 'example-request',
 		state: 'available',
 		servedAt: Date.now(),
 		data: {
 			network: body.network,
 			operation: sol ? 'solQuote' : 'tronQuote',
+			steps: { quote: sol ? 'solQuote' : 'tronQuote' },
 			workspace: sol ? '/swap/sol/usdc/' : '/swap/tron/trx/usdt/',
 			amountBaseUnits: units,
 			quote: { ...quote, slippageBps: body.slippageBps },
@@ -129,12 +132,24 @@ for (const [scenario, mutate] of [
 	['wrong token', (r) => (r.data.quote.inputMint = 'other')],
 	['wrong market', (r) => (r.data.workspace = '/other')],
 	['wrong amount', (r) => (r.data.amountBaseUnits = '100')],
+	['missing request ID', (r) => delete r.requestId],
+	['empty request ID', (r) => (r.requestId = ' ')],
+	['missing steps', (r) => delete r.data.steps],
+	['null steps', (r) => (r.data.steps = null)],
+	['error in an available response', (r) => (r.error = { message: 'untrusted' })],
 	['quote unavailable', (r) => (r.state = 'unavailable')],
 	['unsafe minimum', (r) => (r.data.quote.minOut = '1000')],
 	['inverted minimum', (r) => (r.data.quote.minOut = '6100000')],
 	['wrong slippage', (r) => (r.data.quote.slippageBps = 300)],
 	['missing fee details', (r) => delete r.data.quote.fee],
 	['wrong fee identity', (r) => (r.data.quote.fee.mint = 'other')],
+	['missing fee source', (r) => delete r.data.quote.fee.amountSource],
+	['wrong fee source', (r) => (r.data.quote.fee.amountSource = 'input-estimate')],
+	['Solana output exceeding u64', (r) => {
+		const output = 18446744073709551616n;
+		r.data.quote.outAmount = r.data.quote.minOut = String(output);
+		r.data.quote.fee.amount = String((output * 40n) / 9960n);
+	}],
 	['non-integer units', (r) => (r.data.quote.outAmount = 4.5)],
 	['stale observation', (r) => (r.servedAt = Date.now() - 40000)],
 	['already submitted', (r) => (r.data.quote.submitted = true)],
@@ -149,6 +164,13 @@ for (const [scenario, mutate] of [
 		);
 	});
 }
+test('withholds transport error details from workflow output and thrown errors', async () => {
+	const failed = async () => { throw new Error('untrusted upstream response'); };
+	const [result] = await run([sample], failed, true);
+	assert.deepEqual(result[0].json, { error: 'Unable to retrieve a Bitpont quote.' });
+	await assert.rejects(run([sample], failed), /Unable to retrieve a Bitpont quote/);
+});
+
 test('reports rate limits once without retry and preserves item links', async () => {
 	let calls = 0;
 	const [result] = await run(
@@ -252,6 +274,7 @@ test('keeps an exact SOL input fee and the one-unit output rounding tolerance', 
 		const r = reply(req);
 		Object.assign(r.data.quote.fee, {
 			side: 'input',
+			amountSource: 'input-estimate',
 			mint: req.body.from,
 			amount: '400000',
 			account: '1'.repeat(32),

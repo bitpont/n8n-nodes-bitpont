@@ -1,5 +1,7 @@
 import type { IDataObject } from 'n8n-workflow';
 
+const maxU64 = BigInt('18446744073709551615');
+
 const markets = {
 	solana: {
 		from: 'So11111111111111111111111111111111111111112',
@@ -34,7 +36,7 @@ export function makeRequest(network: string, amount: string, slippageBps: number
 		throw new Error(`Use at most ${market.decimals} decimals for ${market.input}.`);
 	}
 	const units = BigInt(whole + fraction.padEnd(market.decimals, '0'));
-	if (units <= BigInt(0) || units > BigInt('18446744073709551615')) {
+	if (units <= BigInt(0) || units > maxU64) {
 		throw new Error('Enter a positive amount within the supported token range.');
 	}
 	if (!Number.isInteger(slippageBps) || slippageBps < 1 || slippageBps > 300) {
@@ -74,6 +76,7 @@ function decimal(units: string, places: number): string {
 function checkState(item: IDataObject) {
 	const unavailable = ['stale', 'degraded', 'partial', 'pending', 'expired', 'unavailable', 'error'];
 	if (
+		item.error != null ||
 		item.stale ||
 		item.degraded ||
 		item.partial ||
@@ -108,6 +111,8 @@ function checkFee(
 		const difference = amount - expected;
 		if (
 			(!input && fee.side !== 'output') ||
+			(fee.amountSource !== 'provider' &&
+				fee.amountSource !== (input ? 'input-estimate' : 'output-estimate')) ||
 			fee.mint !== (input ? body.from : body.to) ||
 			fee.feeBps !== fee.bps ||
 			fee.recipient !== 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H' ||
@@ -142,7 +147,12 @@ export function readQuote(
 ): IDataObject {
 	const { market, body, inputUnits } = request;
 	const response = record(raw);
-	if (response.resource !== 'agent.swapNetworkQuote' || response.state !== 'available') {
+	if (
+		response.resource !== 'agent.swapNetworkQuote' ||
+		response.state !== 'available' ||
+		typeof response.requestId !== 'string' ||
+		!response.requestId.trim()
+	) {
 		throw new Error('No current quote available. Check the market and amount on Bitpont.');
 	}
 	const data = record(response.data);
@@ -153,7 +163,7 @@ export function readQuote(
 	if (
 		data.network !== body.network ||
 		(quote.network !== undefined && quote.network !== body.network) ||
-		(data.steps != null && record(data.steps).quote !== market.operation) ||
+		record(data.steps).quote !== market.operation ||
 		data.workspace !== market.path ||
 		data.operation !== market.operation ||
 		data.amountBaseUnits !== inputUnits ||
@@ -167,6 +177,9 @@ export function readQuote(
 	}
 	const estimated = readUnits(solana ? quote.outAmount : quote.amountOut);
 	const minimum = readUnits(solana ? quote.minOut : quote.minimumOut);
+	if (solana && BigInt(estimated) > maxU64) {
+		throw new Error('The Solana quote exceeds the token amount range.');
+	}
 	const floor = (BigInt(estimated) * BigInt(10000 - body.slippageBps)) / BigInt(10000);
 	if (BigInt(minimum) > BigInt(estimated) || BigInt(minimum) + BigInt(1) < floor) {
 		throw new Error('The quote minimum is outside the requested slippage range.');
