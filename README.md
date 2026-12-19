@@ -38,10 +38,10 @@ Each input item generates one HTTPS POST to `https://www.bitpont.com/api/v1/agen
 
 - `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. The quoted minimum can change when a fresh quote is requested.
 - `network`, `inputToken`, `inputAddress`, `outputToken` and `outputAddress` identify the market. `feeToken`, `feeBps` and `slippageBps` describe the terms.
-- `servedAt` and `reviewUntil` are UTC timestamps. The Solana review window is capped locally at 20 seconds. TRON uses the API expiry. Request a fresh quote after that time.
+- `servedAt` and `reviewUntil` are UTC timestamps. The Solana review window is capped locally at 20 seconds. TRON requires an API expiry. Any earlier deadline on the response or its data takes precedence. Request a fresh quote after that time.
 - `marketUrl` opens the corresponding market on Bitpont. Review current terms and network costs separately.
 
-An invalid or expired quote fails the item. When continuing on error, check for an `error` field before using the result. A rate limit response stops that request without retrying.
+The node checks the [published 0.40% terms](https://www.bitpont.com/fees/) for the two supported markets, including the fee token, recipient and amount. A quote cannot prove collection. An invalid, stale, partial or expired quote fails the item. When continuing on error, check for an `error` field before using the result. A rate limit response stops that request without retrying.
 
 [Swap API documentation](https://www.bitpont.com/developers/swap-networks/) · [Fees](https://www.bitpont.com/fees/) · [Business integrations](https://www.bitpont.com/business/)
 

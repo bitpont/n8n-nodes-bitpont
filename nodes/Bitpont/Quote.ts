@@ -54,11 +54,11 @@ function record(value: unknown): IDataObject {
 	return value as IDataObject;
 }
 
-function readUnits(value: unknown, allowZero = false): string {
+function readUnits(value: unknown): string {
 	if (
 		typeof value !== 'string' ||
 		!/^(0|[1-9]\d{0,19})$/.test(value) ||
-		(!allowZero && value === '0')
+		value === '0'
 	) {
 		throw new Error('The quote contains an invalid token amount.');
 	}
@@ -69,6 +69,70 @@ function decimal(units: string, places: number): string {
 	const digits = units.padStart(places + 1, '0');
 	const fraction = digits.slice(-places).replace(/0+$/, '');
 	return digits.slice(0, -places) + (fraction ? '.' + fraction : '');
+}
+
+function checkState(item: IDataObject) {
+	const unavailable = ['stale', 'degraded', 'partial', 'pending', 'expired', 'unavailable', 'error'];
+	if (
+		item.stale ||
+		item.degraded ||
+		item.partial ||
+		item.isPartial ||
+		item.available === false ||
+		item.submitted ||
+		item.executable ||
+		(item.state !== undefined && item.state !== 'available') ||
+		unavailable.some((flag) => item.status === flag || item.freshness === flag)
+	) {
+		throw new Error('Bitpont returned an unavailable or incomplete estimate.');
+	}
+}
+
+function checkFee(
+	fee: IDataObject,
+	quote: IDataObject,
+	request: ReturnType<typeof makeRequest>,
+	estimated: string,
+): string {
+	const { body, inputUnits } = request;
+	const units = readUnits(body.network === 'solana' ? fee.amount : fee.expectedBaseUnits);
+	const amount = BigInt(units);
+	const output = BigInt(estimated);
+	// Check the returned terms only. The request never supplies fee settings.
+	if (fee.bps !== 40) throw new Error('Unexpected fee rate. Check current terms on Bitpont.');
+	if (body.network === 'solana') {
+		const input = fee.side === 'input';
+		const expected = input
+			? (BigInt(inputUnits) * BigInt(40)) / BigInt(10000)
+			: (output * BigInt(40)) / BigInt(9960);
+		const difference = amount - expected;
+		if (
+			(!input && fee.side !== 'output') ||
+			fee.mint !== (input ? body.from : body.to) ||
+			fee.feeBps !== fee.bps ||
+			fee.recipient !== 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H' ||
+			fee.collectionAccountState !== 'ready' ||
+			typeof fee.account !== 'string' ||
+			!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(fee.account) ||
+			(!input && fee.account !== '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA') ||
+			(input ? amount !== expected : difference < BigInt(-1) || difference > BigInt(1))
+		) {
+			throw new Error('The Solana fee terms could not be verified.');
+		}
+	} else {
+		const gross = BigInt(readUnits(quote.grossAmountOut));
+		if (
+			fee.side !== 'output' ||
+			fee.token !== body.to ||
+			fee.recipient !== 'TTHn31VoqZKjyCDQJnR1NmBn1pdCZFjF7h' ||
+			record(quote.route).version !== 'v3' ||
+			gross !== output + amount ||
+			(gross * BigInt(40)) / BigInt(10000) !== amount
+		) {
+			throw new Error('The TRON fee terms could not be verified.');
+		}
+	}
+	return units;
 }
 
 export function readQuote(
@@ -84,9 +148,12 @@ export function readQuote(
 	const data = record(response.data);
 	const quote = record(data.quote);
 	const fee = record(quote.fee);
+	for (const item of [response, data, quote]) checkState(item);
 	const solana = body.network === 'solana';
 	if (
 		data.network !== body.network ||
+		(quote.network !== undefined && quote.network !== body.network) ||
+		(data.steps != null && record(data.steps).quote !== market.operation) ||
 		data.workspace !== market.path ||
 		data.operation !== market.operation ||
 		data.amountBaseUnits !== inputUnits ||
@@ -105,34 +172,34 @@ export function readQuote(
 		throw new Error('The quote minimum is outside the requested slippage range.');
 	}
 	const side = fee.side;
-	const feeAddress = solana ? fee.mint : fee.token;
-	if (
-		(side !== 'input' && side !== 'output') ||
-		feeAddress !== (side === 'input' ? body.from : body.to) ||
-		typeof fee.bps !== 'number' ||
-		!Number.isInteger(fee.bps) ||
-		fee.bps < 0 ||
-		fee.bps > 10000
-	) {
-		throw new Error('The fee terms could not be verified.');
-	}
-	const feeUnits = readUnits(solana ? fee.amount : fee.expectedBaseUnits, true);
+	const feeUnits = checkFee(fee, quote, request, estimated);
 	const served = response.servedAt;
-	const expiry = quote.expiresAt;
+	const now = Date.now();
 	if (
+		!Number.isSafeInteger(started) ||
+		started <= 0 ||
+		started > now ||
 		typeof served !== 'number' ||
 		!Number.isSafeInteger(served) ||
-		(expiry != null && (typeof expiry !== 'number' || !Number.isSafeInteger(expiry))) ||
-		(!solana && expiry == null)
+		served <= 0 ||
+		served > now + 30000 ||
+		now - served > 300000 ||
+		(!solana && quote.expiresAt == null)
 	) {
 		throw new Error('The quote timing could not be verified.');
 	}
-	// A Solana response can omit expiry. Keep a short local review window in that case.
-	const reviewUntil = solana
-		? Math.min(started + 20000, served + 20000, typeof expiry === 'number' ? expiry : Infinity)
-		: Number(expiry);
-	if (reviewUntil <= Date.now() || reviewUntil <= served || reviewUntil > 8640000000000000) {
-		throw new Error('This estimate has expired. Request a fresh quote.');
+	// A wrapper may shorten the validity window. Never extend any upstream deadline.
+	let reviewUntil = solana ? Math.min(started, served) + 20000 : Infinity;
+	for (const item of [response, data, quote]) {
+		const time = item.expiresAt;
+		if (time == null) continue;
+		if (typeof time !== 'number' || !Number.isSafeInteger(time)) {
+			throw new Error('The quote timing could not be verified.');
+		}
+		reviewUntil = Math.min(reviewUntil, time);
+	}
+	if (reviewUntil <= now || reviewUntil <= served || reviewUntil > now + 300000) {
+		throw new Error('This estimate has expired or has an invalid deadline. Request a fresh quote.');
 	}
 	// Both output tokens have six decimals. Never turn token units into JavaScript floats.
 	return {

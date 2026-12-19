@@ -17,7 +17,12 @@ function reply({ body }) {
 				feeReady: true,
 				outAmount: '6000000',
 				minOut: '5970000',
-				fee: { bps: 40, mint: body.to, side: 'output', amount: '24096' },
+				fee: {
+					bps: 40, feeBps: 40, mint: body.to, side: 'output', amount: '24096',
+					collectionAccountState: 'ready',
+					recipient: 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',
+					account: '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
+				},
 			}
 		: {
 				from: body.from,
@@ -26,7 +31,12 @@ function reply({ body }) {
 				expiresAt: Date.now() + 60000,
 				amountOut: '280000',
 				minimumOut: '278600',
-				fee: { bps: 40, token: body.to, side: 'output', expectedBaseUnits: '1124' },
+				grossAmountOut: '281124',
+				route: { version: 'v3' },
+				fee: {
+					bps: 40, token: body.to, side: 'output', expectedBaseUnits: '1124',
+					recipient: 'TTHn31VoqZKjyCDQJnR1NmBn1pdCZFjF7h',
+				},
 			};
 	return {
 		resource: 'agent.swapNetworkQuote',
@@ -161,6 +171,7 @@ test('keeps large base-unit strings exact', async () => {
 		r.data.quote.amount = r.data.amountBaseUnits = '9007199254740993';
 		r.data.quote.outAmount = '9007199254740993';
 		r.data.quote.minOut = '9007199254740992';
+		r.data.quote.fee.amount = String((9007199254740993n * 40n) / 9960n);
 		return r;
 	});
 	assert.equal(result[0].json.estimatedOutput, '9007199254.740993');
@@ -189,4 +200,72 @@ test('example workflow triggers one linked quote with valid node parameters', as
 	assert.equal(quote.typeVersion, node.description.version);
 	const [results] = await run([quote.parameters]);
 	assert.equal(results[0].json.marketUrl, 'https://www.bitpont.com/swap/sol/usdc/');
+});
+
+for (const market of [sample, trx]) {
+	test(market.network + ' honors state and timing at every response level', async () => {
+		for (const change of [
+			(r) => (r.stale = true),
+			(r) => (r.servedAt = Date.now() - 300001),
+			(r) => (r.data.partial = true),
+			(r) => (r.data.quote.freshness = 'stale'),
+			(r) => (r.data.quote.executable = true),
+			(r) => (r.data.quote.submitted = true),
+			(r) => (r.data.quote.network = 'wrong'),
+			(r) => (r.data.steps = { quote: 'wrong' }),
+			(r) => (r.data.expiresAt = Date.now() - 1000),
+			(r) => (r.expiresAt = 'invalid'),
+		]) {
+			await assert.rejects(run([market], (req) => {
+				const r = reply(req);
+				change(r);
+				return r;
+			}));
+		}
+		const deadline = Date.now() + 5000;
+		const [rows] = await run([market], (req) => ({ ...reply(req), expiresAt: deadline }));
+		assert.equal(rows[0].json.reviewUntil, new Date(deadline).toISOString());
+	});
+
+	test(market.network + ' refuses an inconsistent fee before displaying amounts', async () => {
+		for (const change of [
+			(q) => (q.fee.bps = 0),
+			(q) => (q.fee.recipient = 'unexpected'),
+			(q) => (q.fee.side = 'input'),
+			(q) => (q.fee[market === sample ? 'amount' : 'expectedBaseUnits'] = '1'),
+			(q) => market === sample ? (q.fee.account = 'wrong') : (q.grossAmountOut = '281123'),
+			(q) => market === sample ? (q.fee.feeBps = 50) : (q.route.version = 'v2'),
+		]) {
+			const [rows] = await run([market], (req) => {
+				const r = reply(req);
+				change(r.data.quote);
+				return r;
+			}, true);
+			assert.deepEqual(Object.keys(rows[0].json), ['error']);
+			assert.match(rows[0].json.error, /fee/i);
+		}
+	});
+}
+
+test('keeps an exact SOL input fee and the one-unit output rounding tolerance', async () => {
+	const [input] = await run([sample], (req) => {
+		const r = reply(req);
+		Object.assign(r.data.quote.fee, {
+			side: 'input',
+			mint: req.body.from,
+			amount: '400000',
+			account: '1'.repeat(32),
+		});
+		return r;
+	});
+	assert.equal(input[0].json.feeToken, 'SOL');
+	assert.equal(input[0].json.feeAmount, '0.0004');
+	for (const fee of ['24095', '24097']) {
+		const [rows] = await run([sample], (req) => {
+			const r = reply(req);
+			r.data.quote.fee.amount = fee;
+			return r;
+		});
+		assert.equal(rows[0].json.feeToken, 'USDC');
+	}
 });
