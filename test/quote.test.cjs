@@ -55,7 +55,7 @@ function reply({ body }) {
 	};
 }
 
-function run(params, httpRequest = reply, keep = false) {
+function run(params, httpRequest = reply, keep = false, statusCode = 200) {
 	return node.execute.call({
 		getInputData: () => params.map(() => ({ json: { unrelated: 'ignored' } })),
 		getNodeParameter: (key, index) => params[index][key],
@@ -67,7 +67,12 @@ function run(params, httpRequest = reply, keep = false) {
 			position: [0, 0],
 		}),
 		continueOnFail: () => keep,
-		helpers: { httpRequest },
+		helpers: {
+			httpRequest: async (req) => {
+				const body = await httpRequest(req);
+				return req.returnFullResponse ? { statusCode, body } : body;
+			},
+		},
 	});
 }
 
@@ -90,6 +95,7 @@ test('uses one fixed quote-only endpoint per item with no wallet or extra fields
 		]);
 		assert.equal(req.disableFollowRedirect, true);
 		assert.equal(req.json, true);
+		assert.equal(req.returnFullResponse, true);
 		assert.deepEqual(results[i].pairedItem, { item: i });
 	}
 	assert.equal(calls[0].body.from, 'So11111111111111111111111111111111111111112');
@@ -292,7 +298,7 @@ test('keeps an exact SOL input fee and the one-unit output rounding tolerance', 
 			amountSource: 'input-estimate',
 			mint: req.body.from,
 			amount: '400000',
-			account: '1'.repeat(32),
+			account: 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh',
 		});
 		return r;
 	});
@@ -305,5 +311,32 @@ test('keeps an exact SOL input fee and the one-unit output rounding tolerance', 
 			return r;
 		});
 		assert.equal(rows[0].json.feeToken, 'USDC');
+	}
+});
+
+test('never shows HTTP partial or pending results even with a complete-looking quote', async () => {
+	for (const status of [202, 206]) {
+		let calls = 0;
+		const [rows] = await run([sample, trx], (req) => {
+			calls++;
+			return reply(req);
+		}, true, status);
+		assert.equal(calls, 2);
+		for (const [i, row] of rows.entries()) {
+			assert.deepEqual(Object.keys(row.json), ['error']);
+			assert.deepEqual(row.pairedItem, { item: i });
+		}
+	}
+});
+
+test('rejects a SOL input fee sent to the USDC account or an unrelated account', async () => {
+	for (const account of ['3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA', '1'.repeat(32)]) {
+		await assert.rejects(run([sample], (req) => {
+			const r = reply(req);
+			Object.assign(r.data.quote.fee, {
+				side: 'input', mint: req.body.from, amount: '400000', amountSource: 'input-estimate', account,
+			});
+			return r;
+		}), /fee/i);
 	}
 });

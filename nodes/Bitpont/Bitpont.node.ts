@@ -85,16 +85,25 @@ export class Bitpont implements INodeType {
 				);
 				const started = Date.now();
 				requesting = true;
-				const raw: unknown = await this.helpers.httpRequest({
+				const response: { statusCode: number; body: unknown } = await this.helpers.httpRequest({
 					method: 'POST',
 					url: 'https://www.bitpont.com/api/v1/agent/swap/network-quote',
 					body: request.body,
 					json: true,
 					timeout: 20000,
 					disableFollowRedirect: true,
+					returnFullResponse: true,
 				});
 				requesting = false;
-				result.push({ json: readQuote(raw, request, started), pairedItem: { item: itemIndex } });
+				if (response?.statusCode !== 200) {
+					throw new NodeOperationError(this.getNode(), 'Bitpont did not return a complete quote.', {
+						itemIndex,
+					});
+				}
+				result.push({
+					json: readQuote(response.body, request, started),
+					pairedItem: { item: itemIndex },
+				});
 			} catch (error) {
 				const status = error?.response?.status ?? error?.statusCode ?? error?.httpCode;
 				const message =

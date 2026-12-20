@@ -106,6 +106,10 @@ function checkFee(
 	if (fee.bps !== 40) throw new Error('Unexpected fee rate. Check current terms on Bitpont.');
 	if (body.network === 'solana') {
 		const input = fee.side === 'input';
+		// Treasury associated token accounts for wrapped SOL and USDC on this fixed pair.
+		const collection = input
+			? 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh'
+			: '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
 		const expected = input
 			? (BigInt(inputUnits) * BigInt(40)) / BigInt(10000)
 			: (output * BigInt(40)) / BigInt(9960);
@@ -118,9 +122,7 @@ function checkFee(
 			fee.feeBps !== fee.bps ||
 			fee.recipient !== 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H' ||
 			fee.collectionAccountState !== 'ready' ||
-			typeof fee.account !== 'string' ||
-			!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(fee.account) ||
-			(!input && fee.account !== '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA') ||
+			fee.account !== collection ||
 			(input ? amount !== expected : difference < BigInt(-1) || difference > BigInt(1))
 		) {
 			throw new Error('The Solana fee terms could not be verified.');
