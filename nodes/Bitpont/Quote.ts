@@ -78,6 +78,7 @@ function checkState(item: IDataObject) {
 	if (
 		item.error != null ||
 		item.stale ||
+		item.expired ||
 		item.degraded ||
 		item.partial ||
 		item.isPartial ||
@@ -181,7 +182,9 @@ export function readQuote(
 		throw new Error('The Solana quote exceeds the token amount range.');
 	}
 	const floor = (BigInt(estimated) * BigInt(10000 - body.slippageBps)) / BigInt(10000);
-	if (BigInt(minimum) > BigInt(estimated) || BigInt(minimum) + BigInt(1) < floor) {
+	// Solana rounds once to a whole USDC base unit. Preserve the TRON rounding allowance.
+	const tolerance = solana ? BigInt(0) : BigInt(1);
+	if (BigInt(minimum) > BigInt(estimated) || BigInt(minimum) + tolerance < floor) {
 		throw new Error('The quote minimum is outside the requested slippage range.');
 	}
 	const side = fee.side;

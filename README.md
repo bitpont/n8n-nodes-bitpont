@@ -6,7 +6,7 @@ The node requires no API key or wallet. It can request a quote and cannot sign, 
 
 ## Try the API without installing the node
 
-[Download the standalone n8n workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved JSON into n8n. It uses the built-in HTTP Request node and returns the raw SOL to USDC quote. Use the custom node below for TRON support, validation and decimal amounts.
+[Download the Bitpont quote workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved JSON into n8n. It requests a hosted SOL to USDC estimate from Bitpont. Open **Review SOL to USDC** for the estimated output, minimum, quoted fee and deadline. Discard unavailable or expired results. Use the custom node below for TRON support or processing multiple input items.
 
 ## Try it locally
 
@@ -36,7 +36,7 @@ Each input item generates one HTTPS POST to `https://www.bitpont.com/api/v1/agen
 
 ## Reading results
 
-- `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. The quoted minimum can change when a fresh quote is requested.
+- `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. For Solana, the minimum must meet the requested slippage limit after rounding down to a whole USDC base unit. A fresh quote can have a different minimum.
 - `network`, `inputToken`, `inputAddress`, `outputToken` and `outputAddress` identify the market. `feeToken`, `feeBps` and `slippageBps` describe the terms.
 - `servedAt` and `reviewUntil` are UTC timestamps. The Solana review window is capped locally at 20 seconds. TRON requires an API expiry. Any earlier deadline on the response or its data takes precedence. Request a fresh quote after that time.
 - `marketUrl` opens the corresponding market on Bitpont. Review current terms and network costs separately.

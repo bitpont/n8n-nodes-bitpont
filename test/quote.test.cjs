@@ -139,6 +139,7 @@ for (const [scenario, mutate] of [
 	['error in an available response', (r) => (r.error = { message: 'untrusted' })],
 	['quote unavailable', (r) => (r.state = 'unavailable')],
 	['unsafe minimum', (r) => (r.data.quote.minOut = '1000')],
+	['one unit below the Solana slippage floor', (r) => (r.data.quote.minOut = '5969999')],
 	['inverted minimum', (r) => (r.data.quote.minOut = '6100000')],
 	['wrong slippage', (r) => (r.data.quote.slippageBps = 300)],
 	['missing fee details', (r) => delete r.data.quote.fee],
@@ -187,6 +188,17 @@ test('reports rate limits once without retry and preserves item links', async ()
 	assert.equal(result[1].json.outputToken, 'USDT');
 });
 
+test('rounds the Solana threshold down once and preserves TRON rounding', async () => {
+	const [rows] = await run([sample, trx], (req) => {
+		const r = reply(req);
+		if (req.body.network === 'solana') r.data.quote.outAmount = '6000001';
+		else r.data.quote.minimumOut = '278599';
+		return r;
+	});
+	assert.equal(rows[0].json.minimumOutput, '5.97');
+	assert.equal(rows[1].json.minimumOutput, '0.278599');
+});
+
 test('keeps large base-unit strings exact', async () => {
 	const [result] = await run([{ ...sample, amount: '9007199.254740993' }], (req) => {
 		const r = reply(req);
@@ -228,6 +240,9 @@ for (const market of [sample, trx]) {
 	test(market.network + ' honors state and timing at every response level', async () => {
 		for (const change of [
 			(r) => (r.stale = true),
+			(r) => (r.expired = true),
+			(r) => (r.data.expired = true),
+			(r) => (r.data.quote.expired = true),
 			(r) => (r.servedAt = Date.now() - 300001),
 			(r) => (r.data.partial = true),
 			(r) => (r.data.quote.freshness = 'stale'),
