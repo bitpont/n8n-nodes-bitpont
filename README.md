@@ -8,6 +8,10 @@ The node requires no API key or wallet. It can request a quote and cannot sign, 
 
 [Download the Bitpont quote workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved JSON into n8n. It requests a hosted SOL to USDC estimate from Bitpont. Open **Review SOL to USDC** for the estimated output, minimum, quoted fee and deadline. Discard unavailable or expired results. Use the custom node below for TRON support or processing multiple input items.
 
+## Check the quote request in an AI client
+
+[Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) and ask `bitpont_getTool` for `bitpont_swapNetworkQuote`. Compare its inputs with the [swap API guide](https://www.bitpont.com/developers/swap-networks/). The sell amount is a decimal string in token units. Stop at schema inspection to avoid requesting another quote.
+
 ## Try it locally
 
 Use Node.js 24 and npm. From the project root, run
