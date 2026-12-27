@@ -10,7 +10,9 @@ The node requires no API key or wallet. It can request a quote and cannot sign, 
 
 ## Check the quote request in an AI client
 
-[Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) and ask `bitpont_getTool` for `bitpont_swapNetworkQuote`. Compare its inputs with the [swap API guide](https://www.bitpont.com/developers/swap-networks/). The sell amount is a decimal string in token units. Stop at schema inspection to avoid requesting another quote.
+[Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp?catalog=full`. Keep individual tool approvals enabled. Public discovery requires no API key or wallet.
+
+Use `tools/list` and pass each `nextCursor` as the next request’s `params.cursor` until the cursor is absent. The full catalogue has 1,253 tools across 32 pages. Inspect the `inputSchema` for `bitpont_swapNetworkQuote` and compare it with the [swap API guide](https://www.bitpont.com/developers/swap-networks/). The sell amount is a decimal string in token units. Stop at schema inspection to avoid requesting another quote.
 
 ## Try it locally
 
