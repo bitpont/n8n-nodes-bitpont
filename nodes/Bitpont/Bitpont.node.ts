@@ -117,6 +117,20 @@ export class Bitpont implements INodeType {
 				throw new NodeOperationError(this.getNode(), message, { itemIndex });
 			}
 		}
+
+		// Earlier estimates can expire while later items wait for a response.
+		const finished = Date.now();
+		for (const [itemIndex, row] of result.entries()) {
+			if (row.json.error !== undefined) continue;
+			const deadline = row.json.reviewUntil;
+			if (typeof deadline === 'string' && Date.parse(deadline) > finished) continue;
+
+			const message = 'Quote expired while processing the batch. Request a fresh quote.';
+			if (!this.continueOnFail()) {
+				throw new NodeOperationError(this.getNode(), message, { itemIndex });
+			}
+			row.json = { error: message };
+		}
 		return [result];
 	}
 }
