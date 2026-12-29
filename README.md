@@ -40,6 +40,12 @@ The example needs this node installed. The development server loads it locally. 
 
 Each input item generates one HTTPS POST to `https://www.bitpont.com/api/v1/agent/swap/network-quote`. Only the network, two token identifiers, sell amount and slippage are included in the request body. The node does not forward other workflow fields. Avoid rapid polling and respect [Bitpont access limits](https://www.bitpont.com/developers/free-access/).
 
+## Processing a batch
+
+The node requests estimates one at a time and checks all deadlines again before returning the batch. An early quote can expire while the node waits for a later item. By default this stops the batch. With **Continue On Fail**, an expired item keeps its input pairing and returns only an `error` field. Other valid estimates remain available. The node never retries automatically.
+
+For a delayed alert, check `reviewUntil` again immediately before sending. If it has passed, discard the estimate and request a new one. Use smaller batches when processing time approaches the review window.
+
 ## Reading results
 
 - `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. For Solana, the minimum must meet the requested slippage limit after rounding down to a whole USDC base unit. A fresh quote can have a different minimum.

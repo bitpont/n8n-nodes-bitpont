@@ -340,3 +340,45 @@ test('rejects a SOL input fee sent to the USDC account or an unrelated account',
 		}), /fee/i);
 	}
 });
+
+for (const market of [sample, trx]) {
+	test(market.network + ' drops an expired row before returning a slow batch', async (t) => {
+		let now = 1800000000000;
+		t.mock.method(Date, 'now', () => now);
+		let calls = 0;
+		const [rows] = await run([market, { ...sample, amount: '0' }, trx], (req) => {
+			if (++calls === 2) now += market === sample ? 20000 : 1000;
+			const response = reply(req);
+			if (calls === 1 && market === trx) response.data.expiresAt = now + 1000;
+			return response;
+		}, true);
+		assert.equal(calls, 2);
+		assert.deepEqual(rows.map((row) => row.pairedItem.item), [0, 1, 2]);
+		assert.deepEqual(Object.keys(rows[0].json), ['error']);
+		assert.match(rows[0].json.error, /expired/i);
+		assert.match(rows[1].json.error, /positive amount/i);
+		assert.equal(rows[2].json.minimumOutput, '0.2786');
+	});
+}
+
+test('fails a strict batch if an earlier quote expires while waiting for the last item', async (t) => {
+	let now = 1800000000000;
+	t.mock.method(Date, 'now', () => now);
+	let calls = 0;
+	await assert.rejects(run([sample, trx], (req) => {
+		if (++calls === 2) now += 20001;
+		return reply(req);
+	}), /expired/i);
+	assert.equal(calls, 2);
+});
+
+test('keeps a quote until the last millisecond before its deadline', async (t) => {
+	let now = 1800000000000;
+	t.mock.method(Date, 'now', () => now);
+	const [rows] = await run([sample, trx], (req) => {
+		if (req.body.network === 'tron') now += 19999;
+		return reply(req);
+	});
+	assert.equal(rows[0].json.minimumOutput, '5.97');
+	assert.equal(rows[1].json.minimumOutput, '0.2786');
+});
