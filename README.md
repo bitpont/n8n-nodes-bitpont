@@ -2,7 +2,7 @@
 
 Use **Get Swap Quote** to put a live [Bitpont](https://www.bitpont.com/) estimate into an n8n workflow. For example, check how much USDC a given amount of SOL could return before sending a price alert for human review.
 
-The node requires no API key or wallet. It can request a quote and cannot sign, submit, or execute a transaction.
+The node requires no API key or wallet. It can request a quote and cannot sign, submit, or execute a transaction. For a known SOL shortfall, the reverse USDC to SOL market also provides an optional estimate and link to review on Bitpont. A same-chain swap still needs SOL for network fees; this is not a gasless funding mechanism.
 
 ## Try the API without installing the node
 
@@ -34,6 +34,7 @@ The example needs this node installed. The development server loads it locally. 
 | Market | Sell Amount | Output |
 | --- | --- | --- |
 | [Solana](https://www.bitpont.com/swap/sol/usdc/) | Positive decimal string in SOL, up to 9 fractional digits | USDC |
+| [Solana – USDC to SOL](https://www.bitpont.com/swap/usdc/sol/) | Positive decimal string in native USDC, up to 6 fractional digits | SOL |
 | [TRON](https://www.bitpont.com/swap/tron/trx/usdt/) | Positive decimal string in TRX, up to 6 fractional digits | USDT |
 
 **Slippage (Basis Points)** accepts whole numbers from 1 to 300. The default of 50 represents 0.5%. Use ordinary decimal notation without commas or exponents.
@@ -48,12 +49,12 @@ For a delayed alert, check `reviewUntil` again immediately before sending. If it
 
 ## Reading results
 
-- `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. For Solana, the minimum must meet the requested slippage limit after rounding down to a whole USDC base unit. A fresh quote can have a different minimum.
+- `inputAmount`, `estimatedOutput`, `minimumOutput` and `feeAmount` are decimal strings in token units. Use decimal-safe comparisons for thresholds. For Solana, the minimum must meet the requested slippage limit after rounding down to a whole output base unit (six decimals for USDC, nine for SOL). A fresh quote can have a different minimum.
 - `network`, `inputToken`, `inputAddress`, `outputToken` and `outputAddress` identify the market. `feeToken`, `feeBps` and `slippageBps` describe the terms.
 - `servedAt` and `reviewUntil` are UTC timestamps. The Solana review window is capped locally at 20 seconds. TRON requires an API expiry. Any earlier deadline on the response or its data takes precedence. Request a fresh quote after that time.
-- `marketUrl` opens the corresponding market on Bitpont. Review current terms and network costs separately.
+- `marketUrl` opens the corresponding market on Bitpont. The link carries no wallet, amount or other workflow data. Review current terms and network costs separately; Bitpont may earn fees on eligible completed swaps.
 
-The node checks the [published 0.40% terms](https://www.bitpont.com/fees/) for the two supported markets, including the fee token, recipient and amount. On Solana the collection account must match the Bitpont treasury account for the quoted fee mint, either wrapped SOL or USDC. The node accepts only HTTP 200. A quote cannot prove collection. An invalid, stale, partial or expired quote fails the item. When continuing on error, check for an `error` field before using the result. A rate limit response stops that request without retrying.
+The node checks the [published 0.40% terms](https://www.bitpont.com/fees/) for the supported markets, including the fee token, recipient and amount. On Solana the collection account must match the Bitpont treasury account for the quoted fee mint, either wrapped SOL or USDC, in either direction. The node accepts only HTTP 200. A quote cannot prove collection. An invalid, stale, partial or expired quote fails the item. When continuing on error, check for an `error` field before using the result. A rate limit response stops that request without retrying.
 
 [Swap API documentation](https://www.bitpont.com/developers/swap-networks/) · [Fees](https://www.bitpont.com/fees/) · [Business integrations](https://www.bitpont.com/business/)
 

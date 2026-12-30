@@ -5,6 +5,7 @@ const { Bitpont } = require('../dist/nodes/Bitpont/Bitpont.node.js');
 const node = new Bitpont();
 const sample = { operation: 'getSwapQuote', network: 'solana', amount: '0.1', slippageBps: 50 };
 const trx = { ...sample, network: 'tron', amount: '1' };
+const reverse = { ...sample, network: 'solana-usdc-sol', amount: '100' };
 function reply({ body }) {
 	const sol = body.network === 'solana';
 	const units = sol ? '100000000' : '1000000';
@@ -75,6 +76,70 @@ function run(params, httpRequest = reply, keep = false, statusCode = 200) {
 		},
 	});
 }
+
+function reverseReply(req) {
+	const r = reply(req);
+	assert.equal(req.body.network, 'solana');
+	assert.equal(req.body.from, 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+	assert.equal(req.body.to, 'So11111111111111111111111111111111111111112');
+	r.data.workspace = '/swap/usdc/sol/';
+	r.data.amountBaseUnits = r.data.quote.amount = '100000000';
+	r.data.quote.outAmount = '1650000001';
+	r.data.quote.minOut = '1641750000';
+	r.data.quote.fee.amount = String((1650000001n * 40n) / 9960n);
+	r.data.quote.fee.account = 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh';
+	return r;
+}
+
+test('USDC to SOL uses the existing Solana API with exact assets and nine output decimals', async () => {
+	const calls = [];
+	const [rows] = await run([reverse], (req) => { calls.push(req); return reverseReply(req); });
+	assert.equal(calls.length, 1);
+	assert.deepEqual(Object.keys(calls[0].body).sort(), ['amount', 'from', 'network', 'slippageBps', 'to']);
+	assert.equal(rows[0].json.network, 'solana');
+	assert.equal(rows[0].json.inputToken, 'USDC');
+	assert.equal(rows[0].json.outputToken, 'SOL');
+	assert.equal(rows[0].json.estimatedOutput, '1.650000001');
+	assert.equal(rows[0].json.minimumOutput, '1.64175');
+	assert.equal(rows[0].json.feeToken, 'SOL');
+	assert.equal(rows[0].json.feeAmount, '0.006626506');
+	assert.equal(rows[0].json.marketUrl, 'https://www.bitpont.com/swap/usdc/sol/');
+	assert.deepEqual(rows[0].pairedItem, { item: 0 });
+	assert.ok(node.description.properties.find((p) => p.name === 'network').options.some((o) => o.value === reverse.network));
+});
+
+test('reverse Solana input fee matches the USDC mint and preserves six-decimal precision', async () => {
+	const [rows] = await run([reverse], (req) => {
+		const r = reverseReply(req);
+		Object.assign(r.data.quote.fee, {
+			side: 'input', mint: req.body.from, amount: '400000', amountSource: 'input-estimate',
+			account: '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
+		});
+		return r;
+	});
+	assert.equal(rows[0].json.feeToken, 'USDC');
+	assert.equal(rows[0].json.feeAmount, '0.4');
+});
+
+test('reverse Solana refuses mismatched quote and fee identities, unsafe minimums and unknown amounts', async () => {
+	for (const mutate of [
+		(r) => (r.data.workspace = '/swap/sol/usdc/'),
+		(r) => (r.data.quote.inputMint = r.data.quote.inputMint.toLowerCase()),
+		(r) => (r.data.quote.minOut = '1641749999'),
+		(r) => (r.data.quote.fee.account = '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA'),
+		(r) => (r.data.quote.fee.mint = r.data.quote.inputMint),
+		(r) => (r.data.quote.fee.bps = 0),
+		(r) => (r.data.quote.fee.collectionAccountState = 'missing'),
+		(r) => (r.data.quote.fee.side = 'input'),
+		(r) => (r.data.quote.expiresAt = Date.now() - 1),
+	]) {
+		const [rows] = await run([reverse], (req) => { const r = reverseReply(req); mutate(r); return r; }, true);
+		assert.deepEqual(Object.keys(rows[0].json), ['error']);
+	}
+	let called = false;
+	await assert.rejects(run([{ ...reverse, amount: '0.0000001' }], () => { called = true; }));
+	assert.equal(called, false);
+});
 
 test('uses one fixed quote-only endpoint per item with no wallet or extra fields', async () => {
 	const calls = [];

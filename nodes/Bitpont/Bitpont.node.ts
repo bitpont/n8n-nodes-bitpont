@@ -14,7 +14,7 @@ export class Bitpont implements INodeType {
 		icon: { light: 'file:bitpont.svg', dark: 'file:bitpont.svg' },
 		group: ['input'],
 		version: 1,
-		subtitle: '={{$parameter["network"] === "solana" ? "SOL to USDC" : "TRX to USDT"}}',
+		subtitle: '={{$parameter["network"] === "solana" ? "SOL to USDC" : $parameter["network"] === "solana-usdc-sol" ? "USDC to SOL" : "TRX to USDT"}}',
 		description: 'Get a read-only swap quote from Bitpont',
 		defaults: { name: 'Bitpont' },
 		inputs: [NodeConnectionTypes.Main],
@@ -36,6 +36,7 @@ export class Bitpont implements INodeType {
 				type: 'options',
 				options: [
 					{ name: 'Solana - SOL to USDC', value: 'solana' },
+					{ name: 'Solana - USDC to SOL', value: 'solana-usdc-sol' },
 					{ name: 'TRON - TRX to USDT', value: 'tron' },
 				],
 				default: 'solana',
@@ -48,7 +49,7 @@ export class Bitpont implements INodeType {
 				default: '1',
 				required: true,
 				description:
-					'Decimal amount in SOL or TRX. Use up to nine decimals for SOL and six for TRX.',
+					'Decimal amount in the selected input token. Use up to nine decimals for SOL and six for USDC or TRX.',
 			},
 			{
 				displayName: 'Slippage (Basis Points)',
