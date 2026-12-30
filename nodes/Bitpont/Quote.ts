@@ -4,30 +4,45 @@ const maxU64 = BigInt('18446744073709551615');
 
 const markets = {
 	solana: {
+		network: 'solana',
 		from: 'So11111111111111111111111111111111111111112',
 		to: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
 		input: 'SOL',
 		output: 'USDC',
 		decimals: 9,
+		outputDecimals: 6,
 		operation: 'solQuote',
 		path: '/swap/sol/usdc/',
 	},
+	'solana-usdc-sol': {
+		network: 'solana',
+		from: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+		to: 'So11111111111111111111111111111111111111112',
+		input: 'USDC',
+		output: 'SOL',
+		decimals: 6,
+		outputDecimals: 9,
+		operation: 'solQuote',
+		path: '/swap/usdc/sol/',
+	},
 	tron: {
+		network: 'tron',
 		from: 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb',
 		to: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
 		input: 'TRX',
 		output: 'USDT',
 		decimals: 6,
+		outputDecimals: 6,
 		operation: 'tronQuote',
 		path: '/swap/tron/trx/usdt/',
 	},
 } as const;
 
-export function makeRequest(network: string, amount: string, slippageBps: number) {
-	if (network !== 'solana' && network !== 'tron') {
+export function makeRequest(marketId: string, amount: string, slippageBps: number) {
+	if (marketId !== 'solana' && marketId !== 'tron' && marketId !== 'solana-usdc-sol') {
 		throw new Error('Choose a supported market.');
 	}
-	const market = markets[network];
+	const market = markets[marketId];
 	if (typeof amount !== 'string' || amount.length > 30 || !/^(0|[1-9]\d*)(\.\d+)?$/.test(amount)) {
 		throw new Error('Enter a positive decimal amount without exponents or commas.');
 	}
@@ -43,7 +58,7 @@ export function makeRequest(network: string, amount: string, slippageBps: number
 		throw new Error('Slippage must be an integer from 1 to 300 basis points.');
 	}
 	return {
-		body: { network, from: market.from, to: market.to, amount, slippageBps },
+		body: { network: market.network, from: market.from, to: market.to, amount, slippageBps },
 		market,
 		inputUnits: units.toString(),
 	};
@@ -106,8 +121,9 @@ function checkFee(
 	if (fee.bps !== 40) throw new Error('Unexpected fee rate. Check current terms on Bitpont.');
 	if (body.network === 'solana') {
 		const input = fee.side === 'input';
-		// Treasury associated token accounts for wrapped SOL and USDC on this fixed pair.
-		const collection = input
+		// Match the actual fee mint, independently of the swap direction or fee side.
+		const mint = input ? body.from : body.to;
+		const collection = mint === markets.solana.from
 			? 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh'
 			: '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
 		const expected = input
@@ -118,7 +134,7 @@ function checkFee(
 			(!input && fee.side !== 'output') ||
 			(fee.amountSource !== 'provider' &&
 				fee.amountSource !== (input ? 'input-estimate' : 'output-estimate')) ||
-			fee.mint !== (input ? body.from : body.to) ||
+			fee.mint !== mint ||
 			fee.feeBps !== fee.bps ||
 			fee.recipient !== 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H' ||
 			fee.collectionAccountState !== 'ready' ||
@@ -184,7 +200,7 @@ export function readQuote(
 		throw new Error('The Solana quote exceeds the token amount range.');
 	}
 	const floor = (BigInt(estimated) * BigInt(10000 - body.slippageBps)) / BigInt(10000);
-	// Solana rounds once to a whole USDC base unit. Preserve the TRON rounding allowance.
+	// Solana rounds once to a whole output base unit. Preserve the TRON rounding allowance.
 	const tolerance = solana ? BigInt(0) : BigInt(1);
 	if (BigInt(minimum) > BigInt(estimated) || BigInt(minimum) + tolerance < floor) {
 		throw new Error('The quote minimum is outside the requested slippage range.');
@@ -219,7 +235,7 @@ export function readQuote(
 	if (reviewUntil <= now || reviewUntil <= served || reviewUntil > now + 300000) {
 		throw new Error('This estimate has expired or has an invalid deadline. Request a fresh quote.');
 	}
-	// Both output tokens have six decimals. Never turn token units into JavaScript floats.
+	// Use the selected market's token precision, never JavaScript floats.
 	return {
 		network: body.network,
 		inputToken: market.input,
@@ -227,12 +243,12 @@ export function readQuote(
 		inputAmount: body.amount,
 		outputToken: market.output,
 		outputAddress: body.to,
-		estimatedOutput: decimal(estimated, 6),
-		minimumOutput: decimal(minimum, 6),
+		estimatedOutput: decimal(estimated, market.outputDecimals),
+		minimumOutput: decimal(minimum, market.outputDecimals),
 		slippageBps: body.slippageBps,
 		feeBps: fee.bps,
 		feeToken: side === 'input' ? market.input : market.output,
-		feeAmount: decimal(feeUnits, side === 'input' ? market.decimals : 6),
+		feeAmount: decimal(feeUnits, side === 'input' ? market.decimals : market.outputDecimals),
 		servedAt: new Date(served).toISOString(),
 		reviewUntil: new Date(reviewUntil).toISOString(),
 		marketUrl: 'https://www.bitpont.com' + market.path,
