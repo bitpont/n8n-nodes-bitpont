@@ -1,0 +1,428 @@
+{
+  "name": "Bitpont markets and USDC products",
+  "nodes": [
+    {
+      "name": "Read Bitpont directories",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "9300911d-d523-432c-99b4-000000000001",
+      "parameters": {},
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "name": "Collect seven responses",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "id": "9300911d-d523-432c-99b4-000000000002",
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 7
+      },
+      "position": [
+        680,
+        400
+      ]
+    },
+    {
+      "name": "GMX BTC on Arbitrum",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000003",
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/gmx.markets",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "position": [
+        330,
+        0
+      ]
+    },
+    {
+      "name": "Hyperliquid SOL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000004",
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/hyperliquid.markets",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "position": [
+        330,
+        165
+      ]
+    },
+    {
+      "name": "Phoenix SOL on Solana",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000005",
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/perps/markets/phoenix/index.md",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "text/markdown"
+            }
+          ]
+        }
+      },
+      "position": [
+        330,
+        330
+      ]
+    },
+    {
+      "name": "USDC on Ethereum",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000006",
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.bitpont.com/api/v1/agent/earn/offerings/search",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"network\": \"ethereum\",\n  \"asset\": \"0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48\",\n  \"page\": 1,\n  \"limit\": 10\n}"
+      },
+      "position": [
+        330,
+        495
+      ]
+    },
+    {
+      "name": "USDC on Base",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000007",
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.bitpont.com/api/v1/agent/earn/offerings/search",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"network\": \"base\",\n  \"asset\": \"0x833589fcd6edb6e08f4c7c32d4f71b54bda02913\",\n  \"page\": 1,\n  \"limit\": 10\n}"
+      },
+      "position": [
+        330,
+        660
+      ]
+    },
+    {
+      "name": "USDC on Arbitrum",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000008",
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.bitpont.com/api/v1/agent/earn/offerings/search",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"network\": \"arbitrum\",\n  \"asset\": \"0xaf88d065e77c8cc2239327c5edb3a432268e5831\",\n  \"page\": 1,\n  \"limit\": 10\n}"
+      },
+      "position": [
+        330,
+        825
+      ]
+    },
+    {
+      "name": "USDC on Solana",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "9300911d-d523-432c-99b4-000000000009",
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.bitpont.com/api/v1/agent/earn/offerings/search",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"network\": \"solana\",\n  \"asset\": \"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\",\n  \"page\": 1,\n  \"limit\": 10\n}"
+      },
+      "position": [
+        330,
+        990
+      ]
+    },
+    {
+      "name": "Review Bitpont results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "9300911d-d523-432c-99b4-000000000010",
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Inputs follow the numbered Merge ports. Only the HTTP Request nodes go online.\nconst queries = [\n  {\n    \"kind\": \"markets\",\n    \"venue\": \"gmx\",\n    \"marketId\": \"btc\"\n  },\n  {\n    \"kind\": \"markets\",\n    \"venue\": \"hyperliquid\",\n    \"marketId\": \"perp:5\"\n  },\n  {\n    \"kind\": \"markets\",\n    \"venue\": \"phoenix\",\n    \"marketId\": \"sol-perp\"\n  },\n  {\n    \"kind\": \"earn\",\n    \"network\": \"ethereum\",\n    \"page\": 1,\n    \"limit\": 10\n  },\n  {\n    \"kind\": \"earn\",\n    \"network\": \"base\",\n    \"page\": 1,\n    \"limit\": 10\n  },\n  {\n    \"kind\": \"earn\",\n    \"network\": \"arbitrum\",\n    \"page\": 1,\n    \"limit\": 10\n  },\n  {\n    \"kind\": \"earn\",\n    \"network\": \"solana\",\n    \"page\": 1,\n    \"limit\": 10\n  }\n];\nconst site = 'https://www.bitpont.com';\nconst usdc = {\n    arbitrum: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',\n    base: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',\n    ethereum: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',\n    solana: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',\n};\nconst venues = {\n    gmx: { path: '/api/v1/read/gmx.markets', page: '/perps/arbitrum/' },\n    hyperliquid: { path: '/api/v1/read/hyperliquid.markets', page: '/perps/hyperliquid/' },\n    phoenix: { path: '/perps/markets/phoenix/index.md', page: '/perps/markets/phoenix/' },\n};\nfunction check(condition, message = 'Unexpected Bitpont directory response.') {\n    if (!condition)\n        throw new Error(message);\n}\nfunction object(value) {\n    check(value !== null && typeof value === 'object' && !Array.isArray(value));\n    return value;\n}\nfunction text(value) {\n    check(typeof value === 'string' && value.trim() !== '' && value.length <= 2048);\n    return value;\n}\nfunction integer(value) {\n    check(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);\n    return value;\n}\nfunction decimal(value) {\n    const s = text(value);\n    check(/^-?\\d+(?:\\.\\d+)?$/.test(s));\n    return s;\n}\nfunction phoenixRows(body) {\n    check(typeof body === 'string' && body.length <= 2000000, 'Expected the Phoenix directory.');\n    const count = body.match(/Browse (\\d+) contracts/);\n    const rows = [];\n    for (const line of body.split('\\n')) {\n        if (!/^\\|\\s*\\d+\\s*\\|/.test(line))\n            continue;\n        const match = line.match(/^\\|\\s*(\\d+)\\s*\\|\\s*\\[([^\\]\\n]+)\\]\\(<https:\\/\\/www\\.bitpont\\.com\\/perps\\/markets\\/([a-z0-9-]+)\\/>\\)\\s*\\|\\s*Phoenix Solana\\s*\\|/);\n        check(match && Number(match[1]) === rows.length + 1, 'Unexpected Phoenix contract or link.');\n        // Directory figures are rounded. Keep only the identity and the hosted contract page.\n        rows.push({\n            id: match[3],\n            label: text(match[2]),\n            url: site + '/perps/markets/' + match[3] + '/',\n        });\n    }\n    check(count && rows.length === Number(count[1]) && rows.length > 0, 'Incomplete Phoenix directory.');\n    return rows;\n}\nfunction gmxRow(item) {\n    const row = object(item);\n    const address = text(row.address);\n    check(/^0x[a-f0-9]{40}$/i.test(address) && typeof row.available === 'boolean');\n    return { id: text(row.id), label: text(row.symbol), address, available: row.available };\n}\nfunction hyperliquidRow(item) {\n    const row = object(item);\n    const id = text(row.key);\n    check(row.kind === 'perp' && row.dex === '' && /^perp:\\d+$/.test(id));\n    check(typeof row.delisted === 'boolean' &&\n        typeof row.stale === 'boolean' &&\n        typeof row.metrics === 'boolean');\n    const current = row.metrics && !row.stale && !row.delisted;\n    return {\n        id,\n        label: text(row.label),\n        coin: text(row.coin),\n        delisted: row.delisted,\n        stale: row.stale,\n        mark: current ? decimal(row.mark) : null,\n        funding: current ? decimal(row.funding) : null,\n    };\n}\nfunction readEarn(query, data) {\n    const { network, page, limit } = query;\n    const total = integer(data.total);\n    check(data.network === network && data.page === page && Array.isArray(data.items));\n    const offset = (page - 1) * limit;\n    const size = Math.max(0, Math.min(total - offset, limit));\n    check(data.items.length === size && data.nextPage === (offset + size < total ? page + 1 : null), 'Inconsistent Bitpont Earn page. Check the network and page number.');\n    const address = usdc[network];\n    const rows = data.items.map((item) => {\n        const row = object(item);\n        check(row.kind === 'offering' && row.network === network && Array.isArray(row.assets));\n        check(row.assets.some((entry) => {\n            const asset = object(entry);\n            return asset.address === address && asset.symbol === 'USDC';\n        }), 'Earn product does not match the selected USDC address.');\n        const path = text(row.workspace);\n        check(/^\\/earn\\/(?:[a-zA-Z0-9_-]+\\/)+$/.test(path), 'Unexpected Earn workspace.');\n        return {\n            url: site + path,\n            name: text(row.name),\n            protocol: text(row.protocol),\n            category: text(row.category),\n            identity: text(row.identity),\n            risk: row.risk == null ? null : text(row.risk),\n        };\n    });\n    return {\n        source: 'Bitpont Earn',\n        network,\n        address,\n        page,\n        limit,\n        total,\n        nextPage: offset + size < total ? page + 1 : null,\n        revision: text(data.revision),\n        notice: text(data.notice),\n        rows,\n    };\n}\nfunction readDirectory(query, body) {\n    let rows;\n    let observedAt = null;\n    if (query.kind === 'markets' && query.venue === 'phoenix') {\n        rows = phoenixRows(body);\n    }\n    else {\n        const response = object(body);\n        const expected = query.kind === 'earn' ? 'agent.earnOfferingSearch' : query.venue + '.markets';\n        check(response.resource === expected &&\n            response.state === 'available' &&\n            response.freshness !== 'stale', 'Bitpont returned an unavailable or mismatched directory.');\n        const data = object(response.data);\n        check(data.stale !== true && data.complete !== false, 'Stale or incomplete Bitpont directory.');\n        if (query.kind === 'earn')\n            return readEarn(query, data);\n        check(response.freshness === 'observed' &&\n            response.pagination == null &&\n            data.nextCursor == null &&\n            data.nextPage == null &&\n            Array.isArray(data.markets) &&\n            data.markets.length > 0);\n        observedAt = integer(response.observedAt);\n        if (query.venue === 'gmx') {\n            check(data.network === 'arbitrum', 'Expected GMX on Arbitrum.');\n            rows = data.markets.map(gmxRow);\n        }\n        else {\n            check(data.kind === 'perp' && data.stale === false && data.dex === '', 'Expected Hyperliquid perpetuals.');\n            rows = data.markets.map(hyperliquidRow);\n        }\n    }\n    check(new Set(rows.map((row) => row.id)).size === rows.length, 'Duplicate Bitpont market ID.');\n    const found = query.marketId ? rows.filter((row) => row.id === query.marketId) : rows;\n    check(found.length > 0, 'Market ID not found. Leave Market ID empty to list available IDs.');\n    return {\n        venue: query.venue,\n        url: site + venues[query.venue].page,\n        observedAt,\n        directorySize: rows.length,\n        count: found.length,\n        rows: found,\n    };\n}\n\nconst responses = $input.all();\ncheck(responses.length === queries.length, \"Missing a Bitpont response.\");\nreturn queries.map((query, item) => {\n  const { statusCode, body } = responses[item].json;\n  check(statusCode === 200, \"Expected HTTP 200 from Bitpont.\");\n  return { json: readDirectory(query, body), pairedItem: { item } };\n});"
+      },
+      "position": [
+        940,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "Read Bitpont directories": {
+      "main": [
+        [
+          {
+            "node": "GMX BTC on Arbitrum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Hyperliquid SOL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Phoenix SOL on Solana",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Ethereum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Base",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Arbitrum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Solana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GMX BTC on Arbitrum": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hyperliquid SOL": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Phoenix SOL on Solana": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "USDC on Ethereum": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "USDC on Base": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "USDC on Arbitrum": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "USDC on Solana": {
+      "main": [
+        [
+          {
+            "node": "Collect seven responses",
+            "type": "main",
+            "index": 6
+          }
+        ]
+      ]
+    },
+    "Collect seven responses": {
+      "main": [
+        [
+          {
+            "node": "Review Bitpont results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

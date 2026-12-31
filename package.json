@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-bitpont",
   "version": "0.1.0",
-  "description": "Request read-only swap estimates from Bitpont for Solana and TRON workflows",
+  "description": "Read GMX, Hyperliquid and Phoenix markets, USDC Earn products and swap quotes from Bitpont",
   "scripts": {
     "build": "n8n-node build",
     "dev": "n8n-node dev",

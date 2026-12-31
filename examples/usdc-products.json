@@ -1,0 +1,113 @@
+{
+  "name": "Find native USDC products with Bitpont",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f186a7db-0e5b-5cdd-a171-b96b084dad59",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listUsdcProducts",
+        "earnNetwork": "ethereum",
+        "page": 1,
+        "pageSize": 10
+      },
+      "id": "d9c50813-d243-5c6a-b5b3-c45a23b900ff",
+      "name": "USDC on Ethereum",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listUsdcProducts",
+        "earnNetwork": "base",
+        "page": 1,
+        "pageSize": 10
+      },
+      "id": "bfc0c01c-436b-5af0-a3f6-5926c7a0a55c",
+      "name": "USDC on Base",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listUsdcProducts",
+        "earnNetwork": "arbitrum",
+        "page": 1,
+        "pageSize": 10
+      },
+      "id": "4ba2340a-5213-5fc0-802e-fbd49f1e935b",
+      "name": "USDC on Arbitrum",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listUsdcProducts",
+        "earnNetwork": "solana",
+        "page": 1,
+        "pageSize": 10
+      },
+      "id": "65252abf-c72d-51fa-819d-ad82eedd29db",
+      "name": "USDC on Solana",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "USDC on Ethereum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Base",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Arbitrum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "USDC on Solana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -1,0 +1,95 @@
+{
+  "name": "Bitpont perpetual market identifiers",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4f25c16a-e298-5c72-bba4-054642825c3c",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listMarkets",
+        "venue": "gmx",
+        "filters": {
+          "marketId": "btc"
+        }
+      },
+      "id": "a7f8987f-2536-5e60-b9e6-71cfd8064f5f",
+      "name": "GMX BTC on Arbitrum",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listMarkets",
+        "venue": "hyperliquid",
+        "filters": {
+          "marketId": "perp:5"
+        }
+      },
+      "id": "462f15f8-9991-5a9c-b198-e861f7c1fdd1",
+      "name": "Hyperliquid SOL",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "listMarkets",
+        "venue": "phoenix",
+        "filters": {
+          "marketId": "sol-perp"
+        }
+      },
+      "id": "178fa781-ecd6-5a2a-8553-4a5f88fe4e18",
+      "name": "Phoenix SOL on Solana",
+      "type": "n8n-nodes-bitpont.bitpont",
+      "typeVersion": 1,
+      "position": [
+        310,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "GMX BTC on Arbitrum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Hyperliquid SOL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Phoenix SOL on Solana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
