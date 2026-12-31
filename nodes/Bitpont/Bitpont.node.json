@@ -5,7 +5,8 @@
   "categories": ["Finance & Accounting"],
   "resources": {
     "primaryDocumentation": [
-      {"url": "https://www.bitpont.com/developers/swap-networks/"}
+      {"url": "https://www.bitpont.com/developers/swap-networks/"},
+      {"url": "https://www.bitpont.com/developers/markets/"}
     ]
   }
 }
